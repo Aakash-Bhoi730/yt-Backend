@@ -1,4 +1,4 @@
-import { IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { EUserRole, EUserStatus } from '../../common/utilities/db.utils';
 
 export class CreateUserDto {
@@ -19,6 +19,11 @@ export class CreateUserDto {
   @IsOptional()
   @IsEnum(EUserRole)
   role?: EUserRole;
+
+  /** Permission role. Defaults to the Member role. */
+  @IsOptional()
+  @IsInt()
+  roleId?: number;
 }
 
 export class UpdateUserDto {
@@ -41,4 +46,8 @@ export class UpdateUserDto {
   @IsOptional()
   @IsEnum(EUserStatus)
   status?: EUserStatus;
+
+  @IsOptional()
+  @IsInt()
+  roleId?: number;
 }

@@ -33,3 +33,18 @@ export enum EFieldKind {
   ENVIRONMENT = 'environment',
   MODULE = 'module',
 }
+
+/** Areas of the app a role can be given access to. Users and Roles are admin-only and are not listed here. */
+export enum ERoleModules {
+  PROJECTS = 'Projects',
+  ISSUES = 'Issues',
+  COMMENTS = 'Comments',
+  FIELD_VALUES = 'Field Values',
+}
+
+export enum ERoleOperations {
+  ENABLE = 'Enable',
+  ADD = 'Add',
+  EDIT = 'Edit',
+  DELETE = 'Delete',
+}

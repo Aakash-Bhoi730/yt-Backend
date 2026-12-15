@@ -1,8 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { IUserDetails } from '../common/models/common.model';
 import { EFieldKind, EIssuePriority, EUserRole, EUserStatus } from '../common/utilities/db.utils';
 import { PRIORITY_LABELS, STATE_LABELS, TYPE_LABELS } from '../common/utilities/issue-labels';
+import { responseMessage } from '../common/utilities/responseMessages.utils';
 import { Comment } from '../entities/comment.entity';
 import { FieldValue } from '../entities/fieldValue.entity';
 import { Issue } from '../entities/issue.entity';
@@ -68,15 +70,15 @@ export class IssuesService {
       relations: { comments: true, activities: true },
       order: { comments: { createdAt: 'ASC', id: 'ASC' }, activities: { createdAt: 'ASC', id: 'ASC' } },
     });
-    if (!issue) throw new NotFoundException('Issue not found');
+    if (!issue) throw new NotFoundException(responseMessage.notFoundMessage('Issue'));
     return issue;
   }
 
-  async create(dto: CreateIssueDto, actor: User): Promise<Issue> {
+  async create(dto: CreateIssueDto, actor: IUserDetails): Promise<Issue> {
     const key = await this.dataSource.transaction(async em => {
       // Locking the project row serialises numbering, so two simultaneous creates cannot take the same number.
       const project = await em.findOne(Project, { where: { id: dto.projectId }, lock: { mode: 'pessimistic_write' } });
-      if (!project) throw new NotFoundException('Project not found');
+      if (!project) throw new NotFoundException(responseMessage.notFoundMessage('Project'));
 
       const refs = await this.resolveRefs(em, dto);
 
@@ -95,12 +97,12 @@ export class IssuesService {
           priority: dto.priority,
           type: dto.type,
           assigneeId: refs.assigneeId ?? null,
-          reporterId: actor.id,
+          reporterId: actor.userId,
           environment: refs.environment ?? null,
           modules: refs.modules ?? [],
         }),
       );
-      await em.save(em.create(IssueActivity, { issueId: issue.id, actorId: actor.id, message: 'created this issue' }));
+      await em.save(em.create(IssueActivity, { issueId: issue.id, actorId: actor.userId, message: 'created this issue' }));
 
       return issue.key;
     });
@@ -108,10 +110,10 @@ export class IssuesService {
     return this.findByKey(key);
   }
 
-  async update(key: string, dto: UpdateIssueDto, actor: User): Promise<Issue> {
+  async update(key: string, dto: UpdateIssueDto, actor: IUserDetails): Promise<Issue> {
     await this.dataSource.transaction(async em => {
       const issue = await em.findOne(Issue, { where: { key: key.toUpperCase() }, lock: { mode: 'pessimistic_write' } });
-      if (!issue) throw new NotFoundException('Issue not found');
+      if (!issue) throw new NotFoundException(responseMessage.notFoundMessage('Issue'));
 
       const refs = await this.resolveRefs(em, dto);
       const messages = await this.describeChanges(em, issue, dto, refs);
@@ -127,27 +129,27 @@ export class IssuesService {
       if (refs.modules !== undefined) issue.modules = refs.modules;
 
       await em.save(issue);
-      await em.save(messages.map(message => em.create(IssueActivity, { issueId: issue.id, actorId: actor.id, message })));
+      await em.save(messages.map(message => em.create(IssueActivity, { issueId: issue.id, actorId: actor.userId, message })));
     });
 
     return this.findByKey(key);
   }
 
-  async addComment(key: string, text: string, actor: User): Promise<Comment> {
+  async addComment(key: string, text: string, actor: IUserDetails): Promise<Comment> {
     const issue = await this.issues.findOne({ where: { key: key.toUpperCase() }, select: { id: true } });
-    if (!issue) throw new NotFoundException('Issue not found');
+    if (!issue) throw new NotFoundException(responseMessage.notFoundMessage('Issue'));
 
-    const comment = await this.comments.save(this.comments.create({ issueId: issue.id, authorId: actor.id, text: text.trim() }));
+    const comment = await this.comments.save(this.comments.create({ issueId: issue.id, authorId: actor.userId, text: text.trim() }));
     await this.issues.update(issue.id, { updatedAt: new Date() });
 
     return comment;
   }
 
-  async remove(key: string, actor: User): Promise<void> {
+  async remove(key: string, actor: IUserDetails): Promise<void> {
     const issue = await this.issues.findOne({ where: { key: key.toUpperCase() }, relations: { project: true } });
-    if (!issue) throw new NotFoundException('Issue not found');
+    if (!issue) throw new NotFoundException(responseMessage.notFoundMessage('Issue'));
 
-    const allowed = actor.role === EUserRole.ADMIN || issue.reporterId === actor.id || issue.project.leadId === actor.id;
+    const allowed = actor.userType === EUserRole.ADMIN || issue.reporterId === actor.userId || issue.project.leadId === actor.userId;
     if (!allowed) throw new ForbiddenException('Only the reporter, the project lead or an admin can delete this issue');
 
     await this.issues.softDelete(issue.id);

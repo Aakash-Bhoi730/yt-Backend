@@ -1,11 +1,10 @@
 import { Controller, Get } from '@nestjs/common';
-import { Public } from './common/decorators/public.decorator';
 
 @Controller()
 export class AppController {
-  @Public()
+  /** Public (see PUBLIC_ROUTES), for uptime checks */
   @Get('health')
-  health(): { status: string } {
-    return { status: 'ok' };
+  health() {
+    return { data: { status: 'ok' } };
   }
 }
