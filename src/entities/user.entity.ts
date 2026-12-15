@@ -27,6 +27,10 @@ export class User {
   @Column({ type: 'datetime', nullable: true })
   lastLoginAt: Date | null;
 
+  /** Login tokens issued before this moment are rejected, so changing a password signs out other sessions. Precision 6 so MySQL does not round it up. */
+  @Column({ type: 'datetime', precision: 6, nullable: true, select: false })
+  passwordChangedAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

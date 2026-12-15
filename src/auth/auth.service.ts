@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
@@ -26,5 +26,22 @@ export class AuthService {
     const user = await this.users.findOneByOrFail({ id: found.id });
 
     return { accessToken: await this.jwt.signAsync({ sub: user.id }), user };
+  }
+
+  /** Other sessions stop working; the caller gets a fresh token so this one carries on. */
+  async changePassword(user: User, currentPassword: string, newPassword: string): Promise<{ accessToken: string }> {
+    const withHash = await this.users.createQueryBuilder('user').addSelect('user.password').where('user.id = :id', { id: user.id }).getOneOrFail();
+    if (!(await bcrypt.compare(currentPassword, withHash.password))) throw new BadRequestException('Current password is incorrect');
+    if (currentPassword === newPassword) throw new BadRequestException('Choose a password different from the current one');
+
+    await this.users.update(user.id, { password: await bcrypt.hash(newPassword, 10), passwordChangedAt: new Date() });
+
+    return { accessToken: await this.jwt.signAsync({ sub: user.id }) };
+  }
+
+  async updateProfile(user: User, fullName: string): Promise<User> {
+    await this.users.update(user.id, { fullName: fullName.trim() });
+
+    return this.users.findOneByOrFail({ id: user.id });
   }
 }

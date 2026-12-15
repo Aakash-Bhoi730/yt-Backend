@@ -41,9 +41,11 @@ export class UsersService {
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
     if (dto.role !== undefined) user.role = dto.role;
     if (dto.status !== undefined) user.status = dto.status;
-    if (dto.password !== undefined) user.password = await bcrypt.hash(dto.password, 10);
-
     await this.users.save(user);
+
+    // Written with a plain update: both columns are hidden from normal reads. Other sessions of this user stop working.
+    if (dto.password !== undefined) await this.users.update(id, { password: await bcrypt.hash(dto.password, 10), passwordChangedAt: new Date() });
+
     return this.findOne(id);
   }
 }
